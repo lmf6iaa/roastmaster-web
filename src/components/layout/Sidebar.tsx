@@ -10,6 +10,7 @@ import {
   Monitor,
   Cpu,
   Zap,
+  LogOut,
 } from 'lucide-react'
 
 const navSections = [
@@ -36,9 +37,9 @@ const navSections = [
 
 export default function Sidebar() {
   return (
-    <aside className="w-[240px] min-h-screen bg-navy-900 text-white flex flex-col">
+    <aside className="w-[240px] h-screen sticky top-0 bg-navy-900 text-white flex flex-col shrink-0">
       {/* Logo */}
-      <div className="p-5 flex items-center gap-3 border-b border-white/10">
+      <div className="p-5 flex items-center gap-3 border-b border-white/10 shrink-0">
         <div className="w-9 h-9 bg-blue-500 rounded-lg flex items-center justify-center">
           <Zap className="w-5 h-5 text-white" />
         </div>
@@ -48,7 +49,7 @@ export default function Sidebar() {
         </div>
       </div>
 
-      {/* Nav */}
+      {/* Nav — scrollable */}
       <nav className="flex-1 py-4 px-3 space-y-6 overflow-y-auto">
         {navSections.map((section) => (
           <div key={section.label}>
@@ -79,8 +80,8 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* User info */}
-      <div className="p-4 border-t border-white/10">
+      {/* User info — always pinned at bottom */}
+      <div className="p-4 border-t border-white/10 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-sm font-semibold">
             AR
