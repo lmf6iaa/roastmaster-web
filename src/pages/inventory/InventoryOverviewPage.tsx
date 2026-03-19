@@ -1,6 +1,8 @@
-import { Warehouse, TrendingDown, TrendingUp, AlertTriangle, Package, ArrowRight } from 'lucide-react'
+import { useState } from 'react'
+import { Warehouse, TrendingDown, TrendingUp, AlertTriangle, Package, ArrowRight, RefreshCw, Loader2 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
 import { useNavigate } from 'react-router-dom'
+import { useToast } from '../../components/ui/Toast'
 
 const monthlyUsage = [
   { month: 'Aug', used: 320, received: 280 },
@@ -21,11 +23,11 @@ const originBreakdown = [
 ]
 
 const recentMovements = [
-  { date: 'Jan 15', type: 'in', lot: 'ETH-2024-042', origin: 'Ethiopia Yirgacheffe', qty: '150 kg', by: 'Marcus T.' },
-  { date: 'Jan 14', type: 'out', lot: 'COL-2024-019', origin: 'Colombia Huila', qty: '45 kg', by: 'Sarah J.' },
-  { date: 'Jan 14', type: 'out', lot: 'GTM-2024-008', origin: 'Guatemala Antigua', qty: '30 kg', by: 'Marcus T.' },
-  { date: 'Jan 13', type: 'in', lot: 'KEN-2024-015', origin: 'Kenya Nyeri AA', qty: '200 kg', by: 'Warehouse' },
-  { date: 'Jan 12', type: 'out', lot: 'ETH-2024-038', origin: 'Ethiopia Sidamo', qty: '60 kg', by: 'Sarah J.' },
+  { date: 'Jan 15', type: 'in' as const, lot: 'ETH-2024-042', origin: 'Ethiopia Yirgacheffe', qty: '150 kg', by: 'Marcus T.' },
+  { date: 'Jan 14', type: 'out' as const, lot: 'COL-2024-019', origin: 'Colombia Huila', qty: '45 kg', by: 'Sarah J.' },
+  { date: 'Jan 14', type: 'out' as const, lot: 'GTM-2024-008', origin: 'Guatemala Antigua', qty: '30 kg', by: 'Marcus T.' },
+  { date: 'Jan 13', type: 'in' as const, lot: 'KEN-2024-015', origin: 'Kenya Nyeri AA', qty: '200 kg', by: 'Warehouse' },
+  { date: 'Jan 12', type: 'out' as const, lot: 'ETH-2024-038', origin: 'Ethiopia Sidamo', qty: '60 kg', by: 'Sarah J.' },
 ]
 
 const lowStockItems = [
@@ -36,6 +38,26 @@ const lowStockItems = [
 
 export default function InventoryOverviewPage() {
   const navigate = useNavigate()
+  const { toast } = useToast()
+  const [refreshing, setRefreshing] = useState(false)
+  const [dismissedAlerts, setDismissedAlerts] = useState<string[]>([])
+  const [showAllMovements, setShowAllMovements] = useState(false)
+
+  function handleRefresh() {
+    setRefreshing(true)
+    setTimeout(() => {
+      setRefreshing(false)
+      toast('Inventory data refreshed', 'success')
+    }, 1200)
+  }
+
+  function dismissAlert(name: string) {
+    setDismissedAlerts(prev => [...prev, name])
+    toast(`Alert dismissed for ${name}`, 'info')
+  }
+
+  const activeAlerts = lowStockItems.filter(i => !dismissedAlerts.includes(i.name))
+  const visibleMovements = showAllMovements ? recentMovements : recentMovements.slice(0, 3)
 
   return (
     <div className="space-y-6" style={{ animation: 'fadeIn 0.3s ease-out' }}>
@@ -46,8 +68,16 @@ export default function InventoryOverviewPage() {
         </div>
         <div className="flex gap-2">
           <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-60"
+          >
+            {refreshing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            {refreshing ? 'Refreshing...' : 'Refresh'}
+          </button>
+          <button
             onClick={() => navigate('/inventory/green')}
-            className="inline-flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-navy-800 text-white rounded-lg text-sm font-medium hover:bg-navy-700 transition-colors"
           >
             <Package className="w-4 h-4" /> Green Inventory
           </button>
@@ -56,7 +86,7 @@ export default function InventoryOverviewPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-4 gap-5">
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate('/inventory/green')}>
           <div className="flex items-center justify-between mb-3">
             <Warehouse className="w-5 h-5 text-blue-500" />
             <span className="text-xs font-medium text-emerald-600 flex items-center gap-1">
@@ -67,7 +97,7 @@ export default function InventoryOverviewPage() {
           <p className="text-xs text-slate-500 mt-1">Total Green Stock</p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between mb-3">
             <Package className="w-5 h-5 text-amber-500" />
             <span className="text-xs font-medium text-red-500 flex items-center gap-1">
@@ -78,11 +108,11 @@ export default function InventoryOverviewPage() {
           <p className="text-xs text-slate-500 mt-1">Roasted Stock</p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 hover:shadow-md transition-shadow">
           <div className="flex items-center justify-between mb-3">
             <AlertTriangle className="w-5 h-5 text-red-500" />
           </div>
-          <p className="text-2xl font-bold text-navy-900">3</p>
+          <p className="text-2xl font-bold text-navy-900">{activeAlerts.length}</p>
           <p className="text-xs text-slate-500 mt-1">Low Stock Alerts</p>
         </div>
 
@@ -90,7 +120,7 @@ export default function InventoryOverviewPage() {
           <p className="text-[10px] text-blue-300 uppercase tracking-wider mb-2">Estimated Runway</p>
           <p className="text-2xl font-bold">6.2 <span className="text-sm font-normal text-slate-300">weeks</span></p>
           <div className="w-full h-2 bg-navy-700 rounded-full mt-3">
-            <div className="h-full bg-blue-500 rounded-full" style={{ width: '62%' }} />
+            <div className="h-full bg-blue-500 rounded-full transition-all duration-700" style={{ width: '62%' }} />
           </div>
           <p className="text-[10px] text-slate-400 mt-1">Based on current consumption rate</p>
         </div>
@@ -128,6 +158,7 @@ export default function InventoryOverviewPage() {
                   <Cell key={entry.name} fill={entry.color} />
                 ))}
               </Pie>
+              <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }} />
             </PieChart>
           </ResponsiveContainer>
           <div className="grid grid-cols-2 gap-2 mt-3">
@@ -147,7 +178,12 @@ export default function InventoryOverviewPage() {
         <div className="col-span-2 bg-white rounded-xl border border-slate-200 p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-semibold text-navy-900">Recent Stock Movements</h2>
-            <button className="text-sm text-blue-600 font-medium hover:text-blue-700">View All</button>
+            <button
+              onClick={() => setShowAllMovements(!showAllMovements)}
+              className="text-sm text-blue-600 font-medium hover:text-blue-700 transition-colors"
+            >
+              {showAllMovements ? 'Show Less' : 'View All'}
+            </button>
           </div>
           <table className="w-full">
             <thead>
@@ -158,8 +194,8 @@ export default function InventoryOverviewPage() {
               </tr>
             </thead>
             <tbody>
-              {recentMovements.map((m, i) => (
-                <tr key={i} className="border-b border-slate-50">
+              {visibleMovements.map((m, i) => (
+                <tr key={i} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
                   <td className="py-3 text-sm text-slate-500">{m.date}</td>
                   <td className="py-3">
                     <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${m.type === 'in' ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100 text-orange-700'}`}>
@@ -183,29 +219,43 @@ export default function InventoryOverviewPage() {
             <h2 className="text-base font-semibold text-navy-900">Low Stock Alerts</h2>
           </div>
           <div className="space-y-4">
-            {lowStockItems.map((item) => (
-              <div key={item.name} className="p-3 border border-red-100 bg-red-50/50 rounded-lg">
-                <p className="text-sm font-semibold text-navy-800">{item.name}</p>
-                <div className="flex items-center justify-between mt-2">
-                  <span className="text-xs text-slate-500">
-                    {item.current} / {item.min} {item.unit} minimum
-                  </span>
-                  <span className="text-xs font-bold text-red-600">
-                    {Math.round((item.current / item.min) * 100)}%
-                  </span>
-                </div>
-                <div className="w-full h-1.5 bg-red-100 rounded-full mt-1.5">
-                  <div
-                    className="h-full bg-red-500 rounded-full"
-                    style={{ width: `${Math.min((item.current / item.min) * 100, 100)}%` }}
-                  />
-                </div>
+            {activeAlerts.length === 0 ? (
+              <div className="text-center py-6 text-slate-400">
+                <p className="text-sm">No active alerts</p>
               </div>
-            ))}
+            ) : (
+              activeAlerts.map((item) => (
+                <div key={item.name} className="p-3 border border-red-100 bg-red-50/50 rounded-lg group">
+                  <div className="flex items-start justify-between">
+                    <p className="text-sm font-semibold text-navy-800">{item.name}</p>
+                    <button
+                      onClick={() => dismissAlert(item.name)}
+                      className="text-xs text-slate-400 hover:text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between mt-2">
+                    <span className="text-xs text-slate-500">
+                      {item.current} / {item.min} {item.unit} minimum
+                    </span>
+                    <span className="text-xs font-bold text-red-600">
+                      {Math.round((item.current / item.min) * 100)}%
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-red-100 rounded-full mt-1.5">
+                    <div
+                      className="h-full bg-red-500 rounded-full transition-all duration-500"
+                      style={{ width: `${Math.min((item.current / item.min) * 100, 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
           </div>
           <button
             onClick={() => navigate('/inventory/green')}
-            className="w-full mt-4 py-2.5 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-2"
+            className="w-full mt-4 py-2.5 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-2 transition-colors"
           >
             Manage Green Inventory <ArrowRight className="w-4 h-4" />
           </button>

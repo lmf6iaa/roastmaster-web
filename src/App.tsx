@@ -33,8 +33,8 @@ function App() {
       <Route path="/" element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="roasts" element={<RoastHistoryPage />} />
-        <Route path="roasts/:batchId" element={<BatchDetailPage />} />
         <Route path="roasts/compare" element={<BatchComparisonPage />} />
+        <Route path="roasts/:batchId" element={<BatchDetailPage />} />
         <Route path="coffee" element={<CoffeeLibraryPage />} />
         <Route path="inventory" element={<InventoryOverviewPage />} />
         <Route path="inventory/green" element={<GreenInventoryPage />} />
