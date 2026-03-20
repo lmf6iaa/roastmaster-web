@@ -1,3 +1,4 @@
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   TrendingUp,
@@ -31,6 +32,7 @@ import {
   ComposedChart,
   Area,
 } from 'recharts'
+import { useRoasts } from '../../hooks/useRoasts'
 
 // --- Mock Data ---
 
@@ -82,13 +84,17 @@ const activityFeed = [
   { icon: Package, color: 'text-blue-500 bg-blue-50', text: 'New shipment received: ETH-2024-042 — 150kg Ethiopia Yirgacheffe', time: '2 hours ago' },
 ]
 
-const recentBatches = [
-  { id: '#BT-8821', coffee: 'Ethiopia Yirgacheffe', machine: 'Probat P25', weight: '15.0kg', time: '11:15', score: 87.5, status: 'Completed' },
-  { id: '#BT-8820', coffee: 'Colombia Huila', machine: 'Loring S15', weight: '12.0kg', time: '10:48', score: 86.2, status: 'Synced' },
-  { id: '#BT-8819', coffee: 'Brazil Santos', machine: 'Probat P25', weight: '20.0kg', time: '14:30', score: 84.5, status: 'Synced' },
-  { id: '#BT-8818', coffee: 'Guatemala Antigua', machine: 'Giesen W15A', weight: '15.0kg', time: '11:00', score: null, status: 'Draft' },
-  { id: '#BT-8817', coffee: 'Kenya Nyeri AA', machine: 'Probat P25', weight: '12.0kg', time: '09:45', score: 89.0, status: 'Completed' },
-]
+function formatWeight(grams: number | null): string {
+  if (!grams) return '--'
+  return grams >= 1000 ? `${(grams / 1000).toFixed(1)}kg` : `${grams}g`
+}
+
+function formatSeconds(sec: number | null | undefined): string {
+  if (!sec) return '--:--'
+  const m = Math.floor(sec / 60)
+  const s = Math.round(sec % 60)
+  return `${m}:${String(s).padStart(2, '0')}`
+}
 
 // --- Helpers ---
 
@@ -126,6 +132,20 @@ function Sparkline({ data, color, height = 32 }: { data: number[]; color: string
 
 export default function DashboardPage() {
   const navigate = useNavigate()
+  const { roasts, loading: roastsLoading } = useRoasts()
+
+  const recentBatches = useMemo(() => {
+    return roasts.slice(0, 8).map(r => ({
+      id: `#${r.batch_id}`,
+      coffee: r.coffee,
+      machine: r.machine || 'Hanko',
+      weight: formatWeight(r.weight_in),
+      time: r.total_time_formatted || formatSeconds(r.total_time),
+      score: r.score,
+      status: r.sync_status === 'synced' ? 'Completed' : r.sync_status === 'error' ? 'Error' : 'Draft',
+      routeId: r.batch_id,
+    }))
+  }, [roasts])
 
   return (
     <div className="space-y-6" style={{ animation: 'fadeIn 0.3s ease-out' }}>
@@ -155,40 +175,42 @@ export default function DashboardPage() {
       <div className="grid grid-cols-4 gap-5">
         <KpiCard
           label="Total Roasts"
-          value="1,284"
-          trend="+12%"
+          value={roasts.length.toLocaleString()}
+          trend=""
           trendUp={true}
-          sub="vs last week"
+          sub="in cloud"
           icon={<BarChart3 className="w-5 h-5 text-blue-500" />}
           sparkData={sparkData.roasts}
           sparkColor="#3b82f6"
         />
         <KpiCard
           label="Avg Cupping Score"
-          value="86.5"
-          trend="+0.4"
+          value={roasts.filter(r => r.score).length > 0
+            ? (roasts.filter(r => r.score).reduce((s, r) => s + (r.score || 0), 0) / roasts.filter(r => r.score).length).toFixed(1)
+            : '--'}
+          trend=""
           trendUp={true}
-          sub="vs last week"
+          sub="scored roasts"
           icon={<Star className="w-5 h-5 text-amber-500" />}
           sparkData={sparkData.cupping}
           sparkColor="#f59e0b"
         />
         <KpiCard
           label="Green Stock (kg)"
-          value="4,250"
-          trend="-5%"
+          value="--"
+          trend=""
           trendUp={false}
-          sub="vs last week"
+          sub="sync pending"
           icon={<Warehouse className="w-5 h-5 text-emerald-500" />}
           sparkData={sparkData.stock}
           sparkColor="#10b981"
         />
         <KpiCard
           label="Roasted Today"
-          value="142"
-          trend="+18%"
+          value={roasts.filter(r => new Date(r.date).toDateString() === new Date().toDateString()).length.toString()}
+          trend=""
           trendUp={true}
-          sub="kg processed"
+          sub="batches today"
           icon={<Zap className="w-5 h-5 text-orange-500" />}
           sparkData={sparkData.today}
           sparkColor="#f97316"
@@ -490,7 +512,7 @@ export default function DashboardPage() {
             {recentBatches.map((batch) => (
               <tr
                 key={batch.id}
-                onClick={() => navigate(`/roasts/${batch.id.replace('#', '')}`)}
+                onClick={() => navigate(`/roasts/${batch.routeId}`)}
                 className="border-b border-slate-50 hover:bg-blue-50/30 cursor-pointer transition-colors"
               >
                 <td className="py-3 text-sm font-medium text-blue-600">{batch.id}</td>

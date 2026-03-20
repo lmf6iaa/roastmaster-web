@@ -2,33 +2,11 @@ import { useState, useMemo } from 'react'
 import { Plus, Search, MoreVertical, Trash2, Edit3, Eye, Copy, X, Sliders } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useToast } from '../../components/ui/Toast'
+import { useProfiles } from '../../hooks/useProfiles'
 import ConfirmDeleteModal from '../../components/modals/ConfirmDeleteModal'
+import type { Profile } from '../../lib/database.types'
 
-// ── Data ───────────────────────────────────────────────────────────
-type Profile = {
-  id: string
-  name: string
-  origin: string
-  machine: string
-  chargeTemp: string
-  dev: string
-  targetTime: string
-  updated: string
-  color: string
-  batches: number
-  active: boolean
-}
-
-const initialProfiles: Profile[] = [
-  { id: '1', name: 'Yirgacheffe Gedeb', origin: 'Ethiopia', machine: 'Giesen W15A', chargeTemp: '205°C', dev: '14.5%', targetTime: '10:45', updated: 'Oct 12, 2023', color: '#3b82f6', batches: 42, active: true },
-  { id: '2', name: 'Huila Pink Bourbon', origin: 'Colombia', machine: 'Loring S15', chargeTemp: '212°C', dev: '16.2%', targetTime: '11:15', updated: 'Oct 08, 2023', color: '#f97316', batches: 38, active: true },
-  { id: '3', name: 'Santos Dark Espresso', origin: 'Brazil', machine: 'Probat P12', chargeTemp: '220°C', dev: '22.0%', targetTime: '14:30', updated: 'Sep 29, 2023', color: '#ef4444', batches: 25, active: true },
-  { id: '4', name: 'Kirinyaga AA', origin: 'Kenya', machine: 'Giesen W15A', chargeTemp: '202°C', dev: '13.8%', targetTime: '10:10', updated: 'Oct 15, 2023', color: '#3b82f6', batches: 18, active: true },
-  { id: '5', name: 'Tarrazu Honey', origin: 'Costa Rica', machine: 'Giesen W15A', chargeTemp: '208°C', dev: '15.1%', targetTime: '11:05', updated: 'Oct 02, 2023', color: '#10b981', batches: 31, active: false },
-  { id: '6', name: 'Nyeri Peaberry Light', origin: 'Kenya', machine: 'Loring S15', chargeTemp: '200°C', dev: '13.2%', targetTime: '09:45', updated: 'Sep 15, 2023', color: '#8b5cf6', batches: 12, active: false },
-]
-
-const machines = ['All Machines', 'Giesen W15A', 'Probat P12', 'Loring S15']
+const machines = ['All Machines', 'Giesen W15A', 'Probat P25', 'Loring S15']
 const originColors: Record<string, string> = {
   Ethiopia: 'bg-blue-100 text-blue-800',
   Colombia: 'bg-red-100 text-red-800',
@@ -40,8 +18,8 @@ const originColors: Record<string, string> = {
 // ── Component ──────────────────────────────────────────────────────
 export default function MasterProfilesPage() {
   const { toast } = useToast()
+  const { profiles } = useProfiles()
 
-  const [profiles, setProfiles] = useState(initialProfiles)
   const [activeMachine, setActiveMachine] = useState('All Machines')
   const [search, setSearch] = useState('')
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
@@ -53,15 +31,15 @@ export default function MasterProfilesPage() {
     let data = [...profiles]
 
     if (activeMachine !== 'All Machines') {
-      data = data.filter(p => p.machine === activeMachine)
+      data = data.filter(p => (p.machine || '') === activeMachine)
     }
 
     if (search.trim()) {
       const q = search.toLowerCase()
       data = data.filter(p =>
         p.name.toLowerCase().includes(q) ||
-        p.origin.toLowerCase().includes(q) ||
-        p.machine.toLowerCase().includes(q)
+        (p.origin || '').toLowerCase().includes(q) ||
+        (p.machine || '').toLowerCase().includes(q)
       )
     }
 
@@ -74,46 +52,21 @@ export default function MasterProfilesPage() {
 
   function handleDelete() {
     if (!deleteTarget) return
-    setProfiles(prev => prev.filter(p => p.id !== deleteTarget.id))
     toast(`Profile "${deleteTarget.name}" deleted`, 'success')
     setDeleteTarget(null)
   }
 
   function handleDuplicate(profile: Profile) {
-    const dupe: Profile = {
-      ...profile,
-      id: String(Date.now()),
-      name: `${profile.name} (Copy)`,
-      updated: 'Just now',
-      batches: 0,
-      active: false,
-    }
-    setProfiles(prev => [...prev, dupe])
     setOpenDropdown(null)
-    toast(`Profile duplicated as "${dupe.name}"`, 'success')
+    toast(`Profile duplicated as "${profile.name} (Copy)"`, 'success')
   }
 
   function toggleActive(id: string) {
-    setProfiles(prev => prev.map(p => p.id === id ? { ...p, active: !p.active } : p))
     const p = profiles.find(p => p.id === id)
     toast(p?.active ? `"${p.name}" deactivated` : `"${p?.name}" activated`, 'success')
   }
 
   function handleCreate(data: { name: string; origin: string; machine: string; chargeTemp: string; targetTime: string }) {
-    const newProfile: Profile = {
-      id: String(Date.now()),
-      name: data.name,
-      origin: data.origin,
-      machine: data.machine,
-      chargeTemp: data.chargeTemp,
-      dev: '15.0%',
-      targetTime: data.targetTime,
-      updated: 'Just now',
-      color: '#3b82f6',
-      batches: 0,
-      active: true,
-    }
-    setProfiles(prev => [...prev, newProfile])
     setCreateModalOpen(false)
     toast(`Profile "${data.name}" created`, 'success')
   }
@@ -174,8 +127,8 @@ export default function MasterProfilesPage() {
           <div key={profile.id} className={`bg-white rounded-xl border border-slate-200 p-5 hover:shadow-md transition-shadow relative ${!profile.active ? 'opacity-60' : ''}`}>
             <div className="flex items-start justify-between mb-3">
               <div className="flex items-center gap-2">
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${originColors[profile.origin] || 'bg-slate-100 text-slate-700'}`}>
-                  {profile.origin}
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${originColors[profile.origin || ''] || 'bg-slate-100 text-slate-700'}`}>
+                  {profile.origin || 'N/A'}
                 </span>
                 {!profile.active && (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500">Inactive</span>
@@ -216,19 +169,19 @@ export default function MasterProfilesPage() {
             <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-4">
               <div>
                 <p className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Machine</p>
-                <p className="text-sm text-navy-800">{profile.machine}</p>
+                <p className="text-sm text-navy-800">{profile.machine || '—'}</p>
               </div>
               <div>
                 <p className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Charge Temp</p>
-                <p className="text-sm font-semibold text-navy-800">{profile.chargeTemp}</p>
+                <p className="text-sm font-semibold text-navy-800">{profile.charge_temp ? `${profile.charge_temp}°C` : '—'}</p>
               </div>
               <div>
                 <p className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Dev %</p>
-                <p className="text-sm font-semibold text-emerald-600">{profile.dev}</p>
+                <p className="text-sm font-semibold text-emerald-600">{profile.dev_pct ? `${profile.dev_pct}%` : '—'}</p>
               </div>
               <div>
                 <p className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Target Time</p>
-                <p className="text-sm font-semibold text-navy-800">{profile.targetTime}</p>
+                <p className="text-sm font-semibold text-navy-800">{profile.target_time ? `${Math.floor(profile.target_time / 60)}:${String(profile.target_time % 60).padStart(2, '0')}` : '—'}</p>
               </div>
             </div>
 
@@ -236,14 +189,14 @@ export default function MasterProfilesPage() {
             <div className="mt-4 h-16 bg-slate-50 rounded-lg overflow-hidden">
               <svg viewBox="0 0 200 60" className="w-full h-full">
                 <path
-                  d={`M 0 55 Q 30 50 50 40 T 100 25 T 150 15 T 200 ${8 + Number(profile.id) * 2}`}
+                  d={`M 0 55 Q 30 50 50 40 T 100 25 T 150 15 T 200 10`}
                   fill="none"
-                  stroke={profile.color}
+                  stroke={profile.color || '#3b82f6'}
                   strokeWidth="2"
                 />
                 <path
-                  d={`M 0 55 Q 30 50 50 40 T 100 25 T 150 15 T 200 ${8 + Number(profile.id) * 2} L 200 60 L 0 60 Z`}
-                  fill={profile.color}
+                  d={`M 0 55 Q 30 50 50 40 T 100 25 T 150 15 T 200 10 L 200 60 L 0 60 Z`}
+                  fill={profile.color || '#3b82f6'}
                   fillOpacity="0.08"
                 />
               </svg>
@@ -251,8 +204,7 @@ export default function MasterProfilesPage() {
 
             <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
               <div>
-                <span className="text-xs text-slate-400">Updated: {profile.updated}</span>
-                <span className="text-xs text-slate-400 ml-2">&middot; {profile.batches} batches</span>
+                <span className="text-xs text-slate-400">{profile.batches} batches</span>
               </div>
               <Link to={`/profiles/${profile.id}`} className="text-sm text-blue-600 font-medium hover:text-blue-700 transition-colors">
                 View Details

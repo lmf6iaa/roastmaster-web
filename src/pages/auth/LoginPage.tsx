@@ -1,19 +1,15 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Zap, Eye, EyeOff, Loader2, Wifi } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
 
-interface LoginPageProps {
-  onLogin?: () => void
-}
-
-export default function LoginPage({ onLogin }: LoginPageProps) {
-  const navigate = useNavigate()
+export default function LoginPage() {
+  const { signIn, signUp } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberDevice, setRememberDevice] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -26,12 +22,14 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
 
     setIsLoading(true)
 
-    // Simulate auth request
-    setTimeout(() => {
+    const result = mode === 'login'
+      ? await signIn(email, password)
+      : await signUp(email, password)
+
+    if (result.error) {
+      setError(result.error)
       setIsLoading(false)
-      onLogin?.()
-      navigate('/verify')
-    }, 1200)
+    }
   }
 
   return (
@@ -44,21 +42,22 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             <Zap className="w-5 h-5 text-white" />
           </div>
           <span className="text-lg font-extrabold tracking-tight text-navy-900 uppercase">
-            RoastMaster Pro
+            Hanko Roasting
           </span>
         </div>
 
         {/* Form section */}
         <div className="max-w-[420px] w-full mx-auto lg:mx-0">
           <h1 className="text-[32px] font-bold text-navy-900 tracking-tight leading-tight">
-            Platform Access
+            {mode === 'login' ? 'Platform Access' : 'Create Account'}
           </h1>
           <p className="mt-2 text-slate-500 text-[15px] leading-relaxed">
-            Enter your institutional credentials to manage roasting profiles.
+            {mode === 'login'
+              ? 'Enter your credentials to manage roasting profiles.'
+              : 'Create your account to get started.'}
           </p>
 
           <form onSubmit={handleSubmit} className="mt-10 space-y-5">
-            {/* Error message */}
             {error && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
                 {error}
@@ -83,17 +82,9 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
 
             {/* Password */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="password" className="text-sm font-semibold text-navy-800">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  className="text-sm text-slate-500 hover:text-blue-600 transition-colors"
-                >
-                  Forgot password?
-                </button>
-              </div>
+              <label htmlFor="password" className="text-sm font-semibold text-navy-800 block mb-2">
+                Password
+              </label>
               <div className="relative">
                 <input
                   id="password"
@@ -102,7 +93,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className="w-full px-4 py-3 pr-12 border border-slate-300 rounded-lg text-[15px] text-navy-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-                  autoComplete="current-password"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 />
                 <button
                   type="button"
@@ -115,20 +106,6 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               </div>
             </div>
 
-            {/* Remember device */}
-            <div className="flex items-center gap-2.5">
-              <input
-                id="remember"
-                type="checkbox"
-                checked={rememberDevice}
-                onChange={(e) => setRememberDevice(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-              />
-              <label htmlFor="remember" className="text-sm text-slate-600 cursor-pointer select-none">
-                Remember this device for 30 days
-              </label>
-            </div>
-
             {/* Submit */}
             <button
               type="submit"
@@ -138,39 +115,49 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               {isLoading ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  Authenticating...
+                  {mode === 'login' ? 'Signing In...' : 'Creating Account...'}
                 </>
               ) : (
-                'Sign In to Dashboard'
+                mode === 'login' ? 'Sign In to Dashboard' : 'Create Account'
               )}
             </button>
+
+            {/* Toggle mode */}
+            <p className="text-center text-sm text-slate-500">
+              {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+              <button
+                type="button"
+                onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError('') }}
+                className="text-blue-600 font-medium hover:text-blue-700"
+              >
+                {mode === 'login' ? 'Sign Up' : 'Sign In'}
+              </button>
+            </p>
           </form>
         </div>
 
-        {/* Footer with cloud status */}
+        {/* Footer */}
         <div className="mt-auto pt-8">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg">
             <Wifi className="w-4 h-4 text-emerald-500" />
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Cloud Sync Active: Server Region US-East
+              Cloud Sync Active
             </span>
           </div>
           <p className="mt-4 text-xs text-slate-400">
-            &copy; 2024 RoastMaster Systems Inc. Institutional Version 4.2.0
+            &copy; 2025 Hanko Roasting Systems
           </p>
         </div>
       </div>
 
       {/* Right - Hero Panel */}
       <div className="hidden lg:flex lg:w-[48%] relative overflow-hidden bg-navy-900">
-        {/* Gradient mesh background */}
         <div className="absolute inset-0 opacity-30">
           <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600 rounded-full blur-[120px]" />
           <div className="absolute bottom-0 left-0 w-80 h-80 bg-amber-700 rounded-full blur-[100px]" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-slate-600 rounded-full blur-[80px]" />
         </div>
 
-        {/* Grid pattern overlay */}
         <div
           className="absolute inset-0 opacity-[0.04]"
           style={{
@@ -178,13 +165,11 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
           }}
         />
 
-        {/* Roaster illustration - gauge/dial SVG */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[60%] opacity-10">
           <svg width="400" height="400" viewBox="0 0 400 400" fill="none">
             <circle cx="200" cy="200" r="180" stroke="white" strokeWidth="2" />
             <circle cx="200" cy="200" r="150" stroke="white" strokeWidth="1" />
             <circle cx="200" cy="200" r="8" fill="white" />
-            {/* Gauge marks */}
             {Array.from({ length: 12 }).map((_, i) => {
               const angle = (i * 30 - 90) * (Math.PI / 180)
               const x1 = 200 + 165 * Math.cos(angle)
@@ -193,14 +178,11 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               const y2 = 200 + 180 * Math.sin(angle)
               return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="white" strokeWidth="2" />
             })}
-            {/* Needle */}
             <line x1="200" y1="200" x2="200" y2="60" stroke="white" strokeWidth="3" strokeLinecap="round" />
-            {/* Temperature arc */}
             <path d="M 80 280 A 150 150 0 0 1 320 280" stroke="white" strokeWidth="3" fill="none" strokeLinecap="round" />
           </svg>
         </div>
 
-        {/* Hero content */}
         <div className="relative z-10 flex flex-col justify-end p-12 pb-16 w-full">
           <div className="w-14 border-b-[3px] border-blue-500 mb-6" />
           <h2 className="text-[36px] font-light text-white leading-tight tracking-tight">
@@ -210,7 +192,6 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             Monitor heat curves, airflow, and drum speed with sub-second latency across your entire roasting facility.
           </p>
 
-          {/* Stats pills */}
           <div className="flex gap-3 mt-8">
             <div className="px-4 py-2.5 bg-white/[0.07] backdrop-blur-sm rounded-lg border border-white/10">
               <p className="text-[10px] text-slate-500 uppercase tracking-wider font-medium">Uptime</p>

@@ -12,6 +12,7 @@ import {
   Zap,
   LogOut,
 } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
 
 const navSections = [
   {
@@ -36,6 +37,10 @@ const navSections = [
 ]
 
 export default function Sidebar() {
+  const { user, signOut } = useAuth()
+  const email = user?.email || ''
+  const initials = email ? email.split('@')[0].slice(0, 2).toUpperCase() : '??'
+
   return (
     <aside className="w-[240px] h-screen sticky top-0 bg-navy-900 text-white flex flex-col shrink-0">
       {/* Logo */}
@@ -84,13 +89,15 @@ export default function Sidebar() {
       <div className="p-4 border-t border-white/10 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-sm font-semibold">
-            AR
+            {initials}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-white truncate">Alex Rivera</p>
-            <p className="text-[11px] text-slate-400">Head Roaster</p>
+            <p className="text-sm font-medium text-white truncate">{email || 'User'}</p>
+            <p className="text-[11px] text-slate-400">Roaster</p>
           </div>
-          <div className="w-2 h-2 rounded-full bg-emerald-400" title="Online" />
+          <button onClick={() => signOut()} className="p-1 text-slate-400 hover:text-white transition-colors" title="Sign out">
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </aside>

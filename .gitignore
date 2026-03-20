@@ -3,3 +3,21 @@ dist
 .vite
 *.local
 .DS_Store
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Claude
+.claude/worktrees/
+
+# Logs
+*.log
+npm-debug.log*

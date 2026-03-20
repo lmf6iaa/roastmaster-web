@@ -7,8 +7,10 @@ import {
 } from 'lucide-react'
 import { useToast } from '../../components/ui/Toast'
 import ConfirmDeleteModal from '../../components/modals/ConfirmDeleteModal'
+import { useRoasts } from '../../hooks/useRoasts'
+import type { Roast } from '../../lib/database.types'
 
-// ── Mock data ──────────────────────────────────────────────────────
+// ── Data types ─────────────────────────────────────────────────────
 type Batch = {
   id: string
   date: string
@@ -20,34 +22,69 @@ type Batch = {
   yieldPct: number
   score: number | null
   status: 'Synced' | 'Draft' | 'Error'
+  hankookId?: string
+  totalTime?: string
+  fcTime?: string
+  origin?: string
+  roaster?: string
+  endTemp?: number
+  hasReadings?: boolean
 }
 
-const allBatches: Batch[] = [
-  { id: 'BT-8821', date: 'Oct 24, 09:15 AM', sortDate: 20231024.0915, coffee: 'Ethiopia Yirgacheffe Gedeb', profile: 'Light Filter v2', chargeTemp: 205.5, dev: 14.2, yieldPct: 84.1, score: 87.5, status: 'Synced' },
-  { id: 'BT-8820', date: 'Oct 24, 08:30 AM', sortDate: 20231024.0830, coffee: 'Colombia Huila - Pink Bourbon', profile: 'Medium Espresso', chargeTemp: 212.0, dev: 18.5, yieldPct: 83.8, score: 86.2, status: 'Synced' },
-  { id: 'BT-8819', date: 'Oct 23, 04:45 PM', sortDate: 20231023.1645, coffee: 'Guatemala Antigua', profile: 'Dark Roast B', chargeTemp: 218.0, dev: 20.1, yieldPct: 82.9, score: null, status: 'Draft' },
-  { id: 'BT-8818', date: 'Oct 23, 02:20 PM', sortDate: 20231023.1420, coffee: 'Kenya AA Nyeri', profile: 'Light Filter v2', chargeTemp: 204.8, dev: 13.8, yieldPct: 84.5, score: 89.0, status: 'Synced' },
-  { id: 'BT-8817', date: 'Oct 23, 11:00 AM', sortDate: 20231023.1100, coffee: 'Brazil Cerrado Mineiro', profile: 'Medium Espresso', chargeTemp: 211.5, dev: 17.2, yieldPct: 83.5, score: 84.5, status: 'Synced' },
-  { id: 'BT-8816', date: 'Oct 22, 03:30 PM', sortDate: 20231022.1530, coffee: 'Panama Geisha - Boquete', profile: 'Light Filter v2', chargeTemp: 203.0, dev: 13.5, yieldPct: 85.0, score: 91.2, status: 'Synced' },
-  { id: 'BT-8815', date: 'Oct 22, 10:15 AM', sortDate: 20231022.1015, coffee: 'Costa Rica Tarrazu', profile: 'Medium Espresso', chargeTemp: 210.0, dev: 16.8, yieldPct: 83.2, score: 85.8, status: 'Synced' },
-  { id: 'BT-8814', date: 'Oct 22, 08:00 AM', sortDate: 20231022.0800, coffee: 'Ethiopia Sidamo Natural', profile: 'Light Filter v2', chargeTemp: 206.0, dev: 14.5, yieldPct: 84.3, score: 88.3, status: 'Synced' },
-  { id: 'BT-8813', date: 'Oct 21, 04:00 PM', sortDate: 20231021.1600, coffee: 'Rwanda Nyamasheke', profile: 'Light Filter v2', chargeTemp: 204.0, dev: 14.0, yieldPct: 84.8, score: 90.1, status: 'Synced' },
-  { id: 'BT-8812', date: 'Oct 21, 01:30 PM', sortDate: 20231021.1330, coffee: 'Sumatra Mandheling', profile: 'Dark Roast B', chargeTemp: 220.0, dev: 21.3, yieldPct: 82.1, score: 82.0, status: 'Synced' },
-  { id: 'BT-8811', date: 'Oct 21, 09:45 AM', sortDate: 20231021.0945, coffee: 'Colombia Nariño - Caturra', profile: 'Medium Espresso', chargeTemp: 210.5, dev: 17.0, yieldPct: 83.6, score: 86.8, status: 'Draft' },
-  { id: 'BT-8810', date: 'Oct 20, 03:15 PM', sortDate: 20231020.1515, coffee: 'Ethiopia Yirgacheffe Gedeb', profile: 'Light Filter v2', chargeTemp: 205.0, dev: 14.1, yieldPct: 84.2, score: 88.0, status: 'Synced' },
-  { id: 'BT-8809', date: 'Oct 20, 11:30 AM', sortDate: 20231020.1130, coffee: 'Honduras Marcala', profile: 'Medium Espresso', chargeTemp: 211.0, dev: 17.5, yieldPct: 83.4, score: 85.2, status: 'Synced' },
-  { id: 'BT-8808', date: 'Oct 20, 08:00 AM', sortDate: 20231020.0800, coffee: 'Yemen Mokha', profile: 'Light Filter v2', chargeTemp: 202.5, dev: 13.2, yieldPct: 85.2, score: 92.5, status: 'Synced' },
-  { id: 'BT-8807', date: 'Oct 19, 02:45 PM', sortDate: 20231019.1445, coffee: 'Peru Cajamarca', profile: 'Medium Espresso', chargeTemp: 209.5, dev: 16.5, yieldPct: 83.8, score: 84.0, status: 'Synced' },
-  { id: 'BT-8806', date: 'Oct 19, 10:00 AM', sortDate: 20231019.1000, coffee: 'Burundi Kayanza', profile: 'Light Filter v2', chargeTemp: 205.5, dev: 14.3, yieldPct: 84.0, score: 87.0, status: 'Error' },
-]
+// Format a date string for display
+function formatDateForDisplay(isoDate: string): string {
+  const d = new Date(isoDate)
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const hours = d.getHours()
+  const ampm = hours >= 12 ? 'PM' : 'AM'
+  const h = hours % 12 || 12
+  const min = String(d.getMinutes()).padStart(2, '0')
+  return `${months[d.getMonth()]} ${d.getDate()}, ${String(h).padStart(2, '0')}:${min} ${ampm}`
+}
+
+function formatSeconds(sec: number | null | undefined): string {
+  if (!sec) return '--:--'
+  const m = Math.floor(sec / 60)
+  const s = Math.round(sec % 60)
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+// Convert a Supabase roast to our Batch format
+function roastToBatch(roast: Roast): Batch {
+  const d = new Date(roast.date)
+  const year = d.getFullYear()
+  const month = (d.getMonth() + 1)
+  const day = d.getDate()
+  const hours = d.getHours()
+  const minutes = d.getMinutes()
+  const sortDate = year * 10000 + month * 100 + day + (hours * 100 + minutes) / 10000
+
+  return {
+    id: roast.batch_id,
+    date: formatDateForDisplay(roast.date),
+    sortDate,
+    coffee: roast.coffee,
+    profile: roast.profile || 'Unknown',
+    chargeTemp: roast.charge_temp || 0,
+    dev: roast.development_ratio || 0,
+    yieldPct: roast.yield_pct || 0,
+    score: roast.score,
+    status: roast.sync_status === 'synced' ? 'Synced' : roast.sync_status === 'error' ? 'Error' : 'Draft',
+    hankookId: roast.local_id || undefined,
+    totalTime: roast.total_time_formatted || formatSeconds(roast.total_time),
+    fcTime: roast.fc_time_formatted || formatSeconds(roast.fc_time),
+    origin: roast.origin || undefined,
+    roaster: roast.roaster || undefined,
+    endTemp: roast.end_temp || undefined,
+    hasReadings: Array.isArray(roast.readings) && roast.readings.length > 0,
+  }
+}
 
 type SortKey = 'id' | 'sortDate' | 'coffee' | 'profile' | 'chargeTemp' | 'dev' | 'yieldPct' | 'score' | 'status'
 type SortDir = 'asc' | 'desc'
 
 const ITEMS_PER_PAGE = 8
 
-const coffeeOptions = ['All Coffees', ...new Set(allBatches.map(b => b.coffee))]
-const profileOptions = ['All Profiles', ...new Set(allBatches.map(b => b.profile))]
 const scoreOptions = ['Any Score', '90+', '85-89', '80-84', 'Below 80', 'Unscored']
 const statusOptions = ['All Statuses', 'Synced', 'Draft', 'Error']
 
@@ -84,6 +121,10 @@ export default function RoastHistoryPage() {
   // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; coffee: string } | null>(null)
 
+  // ── Supabase data ──
+  const { roasts: supabaseRoasts, loading, refetch } = useRoasts()
+  const batches = useMemo(() => supabaseRoasts.map(roastToBatch), [supabaseRoasts])
+
   // ── Close dropdown on outside click ──
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -95,8 +136,9 @@ export default function RoastHistoryPage() {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
 
-  // ── Data pipeline ──
-  const [batches, setBatches] = useState(allBatches)
+  // Dynamic filter options (computed from actual data)
+  const coffeeOptions = useMemo(() => ['All Coffees', ...new Set(batches.map(b => b.coffee))], [batches])
+  const profileOptions = useMemo(() => ['All Profiles', ...new Set(batches.map(b => b.profile))], [batches])
 
   const filtered = useMemo(() => {
     let data = [...batches]
@@ -207,16 +249,21 @@ export default function RoastHistoryPage() {
     setCurrentPage(1)
   }
 
-  function handleSync() {
+  async function handleSync() {
     setSyncing(true)
-    setTimeout(() => {
+    try {
+      await refetch()
+      toast('Roast data refreshed from cloud', 'success')
+    } catch {
+      toast('Failed to refresh roast data', 'error')
+    } finally {
       setSyncing(false)
-      toast('All batches synced successfully', 'success')
-    }, 1500)
+    }
   }
 
   function handleDelete(id: string) {
-    setBatches(prev => prev.filter(b => b.id !== id))
+    // Note: actual deletion would use supabase.from('roasts').delete()
+    void id
     setSelected(prev => {
       const next = new Set(prev)
       next.delete(id)

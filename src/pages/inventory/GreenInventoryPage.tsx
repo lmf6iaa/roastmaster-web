@@ -1,33 +1,9 @@
 import { useState, useMemo } from 'react'
 import { Plus, Download, ChevronLeft, ChevronRight, TrendingUp, Search, X, MoreVertical, Trash2, Edit3, Eye, Package } from 'lucide-react'
 import { useToast } from '../../components/ui/Toast'
+import { useGreenLots } from '../../hooks/useGreenLots'
 import ConfirmDeleteModal from '../../components/modals/ConfirmDeleteModal'
-
-// ── Data ───────────────────────────────────────────────────────────
-type LotEntry = {
-  id: number
-  lot: string
-  origin: string
-  region: string
-  process: string
-  moisture: string
-  aw: string
-  density: string
-  onHand: string
-  onHandKg: number
-  status: 'Active' | 'Low Stock' | 'Depleted'
-}
-
-const initialInventory: LotEntry[] = [
-  { id: 1, lot: 'BRZ-23-MOGI', origin: 'Fazenda Moinho', region: 'Mogiana, Brazil', process: 'Natural', moisture: '11.2%', aw: '0.58', density: '710 g/L', onHand: '2,450 kg', onHandKg: 2450, status: 'Active' },
-  { id: 2, lot: 'KEN-24-NYER', origin: 'Thunguri Factory', region: 'Nyeri, Kenya', process: 'Washed', moisture: '10.5%', aw: '0.61', density: '745 g/L', onHand: '180 kg', onHandKg: 180, status: 'Low Stock' },
-  { id: 3, lot: 'GUA-23-HUE-02', origin: 'San Antonio Chaguite', region: 'Huehuetenango, Guatemala', process: 'Washed', moisture: '11.8%', aw: '0.59', density: '695 g/L', onHand: '4,200 kg', onHandKg: 4200, status: 'Active' },
-  { id: 4, lot: 'PAN-24-GES-01', origin: 'Finca Sophia Gesha', region: 'Volcan, Panama', process: 'Anaerobic', moisture: '10.1%', aw: '0.56', density: '702 g/L', onHand: '12 kg', onHandKg: 12, status: 'Depleted' },
-  { id: 5, lot: 'ETH-23-GUJI-NAT', origin: 'Hambela Estate', region: 'Guji, Ethiopia', process: 'Natural', moisture: '11.0%', aw: '0.60', density: '730 g/L', onHand: '1,120 kg', onHandKg: 1120, status: 'Active' },
-  { id: 6, lot: 'COL-24-HUILA', origin: 'La Esmeralda', region: 'Huila, Colombia', process: 'Washed', moisture: '10.8%', aw: '0.58', density: '720 g/L', onHand: '890 kg', onHandKg: 890, status: 'Active' },
-  { id: 7, lot: 'RWA-24-NYA', origin: 'Nyamasheke Station', region: 'Nyamasheke, Rwanda', process: 'Honey', moisture: '10.3%', aw: '0.57', density: '735 g/L', onHand: '350 kg', onHandKg: 350, status: 'Active' },
-  { id: 8, lot: 'CRI-24-TAR', origin: 'Don Oscar Mill', region: 'Tarrazu, Costa Rica', process: 'Honey', moisture: '10.6%', aw: '0.59', density: '718 g/L', onHand: '520 kg', onHandKg: 520, status: 'Active' },
-]
+import type { GreenLot } from '../../lib/database.types'
 
 const processOptions = ['All Processes', 'Washed', 'Natural', 'Honey', 'Anaerobic']
 const statusOptions = ['All Statuses', 'Active', 'Low Stock', 'Depleted']
@@ -40,25 +16,25 @@ const incomingLots = [
 // ── Component ──────────────────────────────────────────────────────
 export default function GreenInventoryPage() {
   const { toast } = useToast()
+  const { lots, refetch } = useGreenLots()
 
-  const [inventory, setInventory] = useState(initialInventory)
   const [search, setSearch] = useState('')
   const [filterProcess, setFilterProcess] = useState('All Processes')
   const [filterStatus, setFilterStatus] = useState('All Statuses')
-  const [openDropdown, setOpenDropdown] = useState<number | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<LotEntry | null>(null)
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<GreenLot | null>(null)
   const [newLotOpen, setNewLotOpen] = useState(false)
-  const [viewLot, setViewLot] = useState<LotEntry | null>(null)
+  const [viewLot, setViewLot] = useState<GreenLot | null>(null)
 
   const filtered = useMemo(() => {
-    let data = [...inventory]
+    let data = [...lots]
 
     if (search.trim()) {
       const q = search.toLowerCase()
       data = data.filter(i =>
         i.lot.toLowerCase().includes(q) ||
         i.origin.toLowerCase().includes(q) ||
-        i.region.toLowerCase().includes(q)
+        (i.region || '').toLowerCase().includes(q)
       )
     }
 
@@ -71,43 +47,48 @@ export default function GreenInventoryPage() {
     }
 
     return data
-  }, [inventory, search, filterProcess, filterStatus])
+  }, [lots, search, filterProcess, filterStatus])
 
-  const totalStock = inventory.reduce((sum, i) => sum + i.onHandKg, 0)
-  const avgMoisture = inventory.length > 0
-    ? (inventory.reduce((sum, i) => sum + parseFloat(i.moisture), 0) / inventory.length).toFixed(1)
+  const totalStock = lots.reduce((sum, i) => sum + i.on_hand_kg, 0)
+  const avgMoisture = lots.length > 0
+    ? (lots.reduce((sum, i) => sum + (Number(i.moisture) || 0), 0) / lots.length).toFixed(1)
     : '0'
-  const lowStockCount = inventory.filter(i => i.status === 'Low Stock' || i.status === 'Depleted').length
+  const lowStockCount = lots.filter(i => i.status === 'Low Stock' || i.status === 'Depleted').length
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteTarget) return
-    setInventory(prev => prev.filter(i => i.id !== deleteTarget.id))
+    const { error } = await (await import('../../lib/supabase')).supabase
+      .from('green_lots')
+      .delete()
+      .eq('id', deleteTarget.id)
+    if (error) { toast(`Error: ${error.message}`, 'error'); return }
     toast(`Lot ${deleteTarget.lot} removed`, 'success')
     setDeleteTarget(null)
+    refetch()
   }
 
   function handleExport() {
     toast('Exporting inventory as CSV...', 'info')
   }
 
-  function handleAddLot(data: { lot: string; origin: string; region: string; process: string; weight: string; moisture: string }) {
+  async function handleAddLot(data: { lot: string; origin: string; region: string; process: string; weight: string; moisture: string }) {
     const kg = parseFloat(data.weight) || 0
-    const newLot: LotEntry = {
-      id: Date.now(),
-      lot: data.lot,
-      origin: data.origin,
-      region: data.region,
-      process: data.process,
-      moisture: data.moisture + '%',
-      aw: '0.58',
-      density: '720 g/L',
-      onHand: `${kg.toLocaleString()} kg`,
-      onHandKg: kg,
-      status: 'Active',
-    }
-    setInventory(prev => [...prev, newLot])
+    const { error } = await (await import('../../lib/supabase')).supabase
+      .from('green_lots')
+      .insert({
+        lot: data.lot,
+        origin: data.origin,
+        region: data.region,
+        process: data.process,
+        moisture: parseFloat(data.moisture) || null,
+        on_hand_kg: kg,
+        reserved_kg: 0,
+        status: kg > 50 ? 'Active' : kg > 0 ? 'Low Stock' : 'Depleted',
+      })
+    if (error) { toast(`Error: ${error.message}`, 'error'); return }
     setNewLotOpen(false)
     toast(`Lot ${data.lot} added to inventory`, 'success')
+    refetch()
   }
 
   function resetFilters() {
@@ -256,7 +237,7 @@ export default function GreenInventoryPage() {
               )}
             </div>
             <span className="text-sm text-slate-500">
-              Showing <strong>{filtered.length}</strong> of {inventory.length} lots
+              Showing <strong>{filtered.length}</strong> of {lots.length} lots
             </span>
           </div>
           <table className="w-full">
@@ -282,15 +263,15 @@ export default function GreenInventoryPage() {
                     <td className="px-5 py-4 text-sm font-mono font-medium text-navy-800">{item.lot}</td>
                     <td className="px-5 py-4">
                       <p className="text-sm font-medium text-navy-800">{item.origin}</p>
-                      <p className="text-xs text-slate-500">{item.region}</p>
+                      <p className="text-xs text-slate-500">{item.region || '—'}</p>
                     </td>
                     <td className="px-5 py-4">
-                      <span className="px-2 py-0.5 bg-slate-100 rounded text-xs font-medium text-slate-700">{item.process}</span>
+                      <span className="px-2 py-0.5 bg-slate-100 rounded text-xs font-medium text-slate-700">{item.process || '—'}</span>
                     </td>
-                    <td className="px-5 py-4 text-sm text-slate-600">{item.moisture}</td>
-                    <td className="px-5 py-4 text-sm text-slate-600">{item.aw}</td>
-                    <td className="px-5 py-4 text-sm text-slate-600">{item.density}</td>
-                    <td className="px-5 py-4 text-sm font-bold text-navy-900">{item.onHand}</td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{item.moisture != null ? `${item.moisture}%` : '—'}</td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{item.water_activity != null ? Number(item.water_activity).toFixed(2) : '—'}</td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{item.density != null ? `${item.density} g/L` : '—'}</td>
+                    <td className="px-5 py-4 text-sm font-bold text-navy-900">{item.on_hand_kg.toLocaleString()} kg</td>
                     <td className="px-5 py-4">
                       <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${
                         item.status === 'Active' ? 'bg-emerald-50 text-emerald-700' :
@@ -344,12 +325,12 @@ export default function GreenInventoryPage() {
               <div className="grid grid-cols-2 gap-4">
                 {[
                   ['Origin', viewLot.origin],
-                  ['Region', viewLot.region],
-                  ['Process', viewLot.process],
-                  ['Moisture', viewLot.moisture],
-                  ['Water Activity', viewLot.aw],
-                  ['Density', viewLot.density],
-                  ['On Hand', viewLot.onHand],
+                  ['Region', viewLot.region || '—'],
+                  ['Process', viewLot.process || '—'],
+                  ['Moisture', viewLot.moisture != null ? `${viewLot.moisture}%` : '—'],
+                  ['Water Activity', viewLot.water_activity != null ? Number(viewLot.water_activity).toFixed(2) : '—'],
+                  ['Density', viewLot.density != null ? `${viewLot.density} g/L` : '—'],
+                  ['On Hand', `${viewLot.on_hand_kg.toLocaleString()} kg`],
                   ['Status', viewLot.status],
                 ].map(([label, value]) => (
                   <div key={label}>

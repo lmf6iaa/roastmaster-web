@@ -1,9 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useAuth } from './contexts/AuthContext'
 import AppLayout from './components/layout/AppLayout'
 import LoginPage from './pages/auth/LoginPage'
-import VerifyPage from './pages/auth/VerifyPage'
-import VerifiedPage from './pages/auth/VerifiedPage'
 import DashboardPage from './pages/dashboard/DashboardPage'
 import RoastHistoryPage from './pages/roasts/RoastHistoryPage'
 import BatchDetailPage from './pages/roasts/BatchDetailPage'
@@ -20,16 +18,30 @@ import SettingsPage from './pages/admin/SettingsPage'
 import SensorDiagnosticsPage from './pages/admin/SensorDiagnosticsPage'
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 border-4 border-navy-200 border-t-navy-800 rounded-full animate-spin" />
+          <p className="text-sm text-slate-500">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    )
+  }
 
   return (
     <Routes>
-      {/* Auth routes */}
-      <Route path="/login" element={<LoginPage onLogin={() => setIsAuthenticated(true)} />} />
-      <Route path="/verify" element={<VerifyPage />} />
-      <Route path="/verified" element={<VerifiedPage />} />
-
-      {/* App routes */}
       <Route path="/" element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="roasts" element={<RoastHistoryPage />} />
@@ -46,8 +58,7 @@ function App() {
         <Route path="settings/diagnostics" element={<SensorDiagnosticsPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
-
-      {/* Fallback */}
+      <Route path="/login" element={<Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

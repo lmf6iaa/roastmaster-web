@@ -2,42 +2,14 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { Search, Plus, FileDown, Pencil, Trash2, MoreVertical, X, Shield, Users, ChevronDown } from 'lucide-react'
 import { useToast } from '../../components/ui/Toast'
 import ConfirmDeleteModal from '../../components/modals/ConfirmDeleteModal'
-
-interface User {
-  id: number
-  name: string
-  email: string
-  role: string
-  roleBg: string
-  machines: string[]
-  lastActive: string
-  status: 'Active' | 'Inactive'
-}
-
-const initialUsers: User[] = [
-  { id: 1, name: 'Marcus Thorne', email: 'm.thorne@artisanroast.com', role: 'Head Roaster', roleBg: 'bg-blue-100 text-blue-800', machines: ['Giesen W6A', 'Probat L12'], lastActive: '2 hours ago', status: 'Active' },
-  { id: 2, name: 'Sarah Jenkins', email: 's.jenkins@artisanroast.com', role: 'Roaster', roleBg: 'bg-orange-100 text-orange-800', machines: ['Giesen W6A'], lastActive: 'Yesterday', status: 'Active' },
-  { id: 3, name: 'Lian Wei', email: 'l.wei@artisanroast.com', role: 'Production', roleBg: 'bg-slate-100 text-slate-800', machines: [], lastActive: '4 days ago', status: 'Inactive' },
-  { id: 4, name: 'Jane Doe', email: 'j.doe@artisanroast.com', role: 'Admin', roleBg: 'bg-purple-100 text-purple-800', machines: ['Giesen W6A', 'Probat L12', 'Loring S15'], lastActive: 'Just now', status: 'Active' },
-  { id: 5, name: 'Carlos Rivera', email: 'c.rivera@artisanroast.com', role: 'Roaster', roleBg: 'bg-orange-100 text-orange-800', machines: ['Probat L12'], lastActive: '3 hours ago', status: 'Active' },
-  { id: 6, name: 'Anya Petrova', email: 'a.petrova@artisanroast.com', role: 'Production', roleBg: 'bg-slate-100 text-slate-800', machines: [], lastActive: '1 week ago', status: 'Inactive' },
-  { id: 7, name: 'Tom Fletcher', email: 't.fletcher@artisanroast.com', role: 'Roaster', roleBg: 'bg-orange-100 text-orange-800', machines: ['Loring S15'], lastActive: '5 hours ago', status: 'Active' },
-  { id: 8, name: 'Kim Nguyen', email: 'k.nguyen@artisanroast.com', role: 'Head Roaster', roleBg: 'bg-blue-100 text-blue-800', machines: ['Probat L12'], lastActive: 'Yesterday', status: 'Active' },
-  { id: 9, name: 'David Chen', email: 'd.chen@artisanroast.com', role: 'Production', roleBg: 'bg-slate-100 text-slate-800', machines: [], lastActive: '2 weeks ago', status: 'Inactive' },
-  { id: 10, name: 'Olivia Martin', email: 'o.martin@artisanroast.com', role: 'Roaster', roleBg: 'bg-orange-100 text-orange-800', machines: ['Giesen W6A'], lastActive: '6 hours ago', status: 'Active' },
-  { id: 11, name: 'Lars Eriksen', email: 'l.eriksen@artisanroast.com', role: 'Admin', roleBg: 'bg-purple-100 text-purple-800', machines: ['Giesen W6A', 'Probat L12'], lastActive: 'Today', status: 'Active' },
-  { id: 12, name: 'Emily Watson', email: 'e.watson@artisanroast.com', role: 'Production', roleBg: 'bg-slate-100 text-slate-800', machines: [], lastActive: '3 weeks ago', status: 'Inactive' },
-]
+import { useUsers } from '../../hooks/useUsers'
+import type { UserProfile } from '../../lib/database.types'
 
 const initialActivity = [
-  { time: 'Oct 24, 2023 · 14:32', user: 'Marcus Thorne', action: '⚡ Started Roast #204', device: 'Desktop · 192.168.1.45' },
-  { time: 'Oct 24, 2023 · 12:15', user: 'Sarah Jenkins', action: 'Updated Inventory: Ethiopia Yirgacheffe', device: 'Tablet · 192.168.1.112' },
-  { time: 'Oct 24, 2023 · 09:45', user: 'Jane Doe', action: '+ Created new Master Profile', device: 'MacBook Pro · 10.0.0.12' },
-  { time: 'Oct 23, 2023 · 16:50', user: 'Carlos Rivera', action: '⚡ Started Roast #203', device: 'Desktop · 192.168.1.45' },
-  { time: 'Oct 23, 2023 · 14:10', user: 'Tom Fletcher', action: 'Updated safety limits on Loring S15', device: 'Desktop · 192.168.1.45' },
-  { time: 'Oct 23, 2023 · 11:30', user: 'Kim Nguyen', action: 'Exported audit log', device: 'MacBook Pro · 10.0.0.18' },
-  { time: 'Oct 22, 2023 · 09:00', user: 'Jane Doe', action: 'Invited new user: David Chen', device: 'MacBook Pro · 10.0.0.12' },
-  { time: 'Oct 21, 2023 · 15:20', user: 'Sarah Jenkins', action: '⚡ Started Roast #202', device: 'Tablet · 192.168.1.112' },
+  { time: 'Mar 20, 2026 · 14:32', user: 'Roaster', action: 'Completed Roast HK-20260320-001', device: 'Hanko Desktop' },
+  { time: 'Mar 19, 2026 · 10:15', user: 'Roaster', action: 'Completed Roast HK-20260319-001', device: 'Hanko Desktop' },
+  { time: 'Mar 18, 2026 · 16:50', user: 'Roaster', action: 'Completed Roast HK-20260318-002', device: 'Hanko Desktop' },
+  { time: 'Mar 18, 2026 · 09:00', user: 'Roaster', action: 'Completed Roast HK-20260318-001', device: 'Hanko Desktop' },
 ]
 
 const roles = [
@@ -58,9 +30,9 @@ const roleColors: Record<string, string> = {
 
 export default function UsersRolesPage() {
   const { toast } = useToast()
+  const { users, refetch } = useUsers()
 
   // State
-  const [users, setUsers] = useState(initialUsers)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('All')
   const [statusFilter, setStatusFilter] = useState('All')
@@ -69,9 +41,9 @@ export default function UsersRolesPage() {
   const [sharedAccess, setSharedAccess] = useState(false)
   const [showAllActivity, setShowAllActivity] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
-  const [editingUser, setEditingUser] = useState<User | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<User | null>(null)
-  const [dropdownOpen, setDropdownOpen] = useState<number | null>(null)
+  const [editingUser, setEditingUser] = useState<UserProfile | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<UserProfile | null>(null)
+  const [dropdownOpen, setDropdownOpen] = useState<string | null>(null)
   const [roleFilterOpen, setRoleFilterOpen] = useState(false)
   const [statusFilterOpen, setStatusFilterOpen] = useState(false)
 
@@ -102,7 +74,7 @@ export default function UsersRolesPage() {
   // Filtered & paginated users
   const filtered = useMemo(() => {
     return users.filter(u => {
-      const matchesSearch = !search || u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase())
+      const matchesSearch = !search || (u.name || '').toLowerCase().includes(search.toLowerCase()) || (u.email || '').toLowerCase().includes(search.toLowerCase())
       const matchesRole = roleFilter === 'All' || u.role === roleFilter
       const matchesStatus = statusFilter === 'All' || u.status === statusFilter
       return matchesSearch && matchesRole && matchesStatus
@@ -116,53 +88,57 @@ export default function UsersRolesPage() {
   useEffect(() => { setPage(1) }, [search, roleFilter, statusFilter])
 
   // Handlers
-  function handleInvite() {
+  async function handleInvite() {
     if (!inviteName.trim() || !inviteEmail.trim()) {
       toast('Please fill in all fields', 'error')
       return
     }
-    const newUser: User = {
-      id: Date.now(),
+    const { supabase } = await import('../../lib/supabase')
+    const { error } = await supabase.from('user_profiles').insert({
+      id: crypto.randomUUID(),
       name: inviteName.trim(),
       email: inviteEmail.trim(),
       role: inviteRole,
-      roleBg: roleColors[inviteRole] || 'bg-slate-100 text-slate-800',
       machines: [],
-      lastActive: 'Never',
       status: 'Active',
-    }
-    setUsers(prev => [...prev, newUser])
+    })
+    if (error) { toast(`Error: ${error.message}`, 'error'); return }
     setInviteOpen(false)
     setInviteName('')
     setInviteEmail('')
     setInviteRole('Roaster')
-    toast(`Invitation sent to ${newUser.name}`, 'success')
+    toast(`Invitation sent to ${inviteName.trim()}`, 'success')
+    refetch()
   }
 
-  function openEdit(u: User) {
+  function openEdit(u: UserProfile) {
     setEditingUser(u)
-    setEditName(u.name)
+    setEditName(u.name || '')
     setEditRole(u.role)
-    setEditStatus(u.status)
+    setEditStatus(u.status as 'Active' | 'Inactive')
     setDropdownOpen(null)
   }
 
-  function handleEditSave() {
+  async function handleEditSave() {
     if (!editingUser) return
-    setUsers(prev => prev.map(u =>
-      u.id === editingUser.id
-        ? { ...u, name: editName, role: editRole, roleBg: roleColors[editRole] || u.roleBg, status: editStatus }
-        : u
-    ))
+    const { supabase } = await import('../../lib/supabase')
+    const { error } = await supabase.from('user_profiles').update({
+      name: editName, role: editRole, status: editStatus,
+    }).eq('id', editingUser.id)
+    if (error) { toast(`Error: ${error.message}`, 'error'); return }
     setEditingUser(null)
     toast('User updated successfully', 'success')
+    refetch()
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteTarget) return
-    setUsers(prev => prev.filter(u => u.id !== deleteTarget.id))
+    const { supabase } = await import('../../lib/supabase')
+    const { error } = await supabase.from('user_profiles').delete().eq('id', deleteTarget.id)
+    if (error) { toast(`Error: ${error.message}`, 'error'); return }
     setDeleteTarget(null)
     toast(`${deleteTarget.name} has been removed`, 'success')
+    refetch()
   }
 
   function handleExportAudit() {
@@ -314,25 +290,25 @@ export default function UsersRolesPage() {
                 <td className="py-4">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-slate-300 to-slate-400 flex items-center justify-center text-white text-xs font-bold">
-                      {u.name.split(' ').map(n => n[0]).join('')}
+                      {(u.name || '?').split(' ').map(n => n[0]).join('')}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-navy-800">{u.name}</p>
-                      <p className="text-xs text-slate-500">{u.email}</p>
+                      <p className="text-sm font-semibold text-navy-800">{u.name || '—'}</p>
+                      <p className="text-xs text-slate-500">{u.email || '—'}</p>
                     </div>
                   </div>
                 </td>
                 <td className="py-4">
-                  <span className={`px-2.5 py-1 rounded text-xs font-bold uppercase ${u.roleBg}`}>{u.role}</span>
+                  <span className={`px-2.5 py-1 rounded text-xs font-bold uppercase ${roleColors[u.role] || 'bg-slate-100 text-slate-800'}`}>{u.role}</span>
                 </td>
                 <td className="py-4">
                   <div className="flex gap-1 flex-wrap">
-                    {u.machines.length > 0 ? u.machines.map((m) => (
+                    {(u.machines || []).length > 0 ? (u.machines || []).map((m) => (
                       <span key={m} className="px-2 py-0.5 bg-slate-100 rounded text-xs text-slate-700">{m}</span>
                     )) : <span className="text-xs text-slate-400 italic">None Assigned</span>}
                   </div>
                 </td>
-                <td className="py-4 text-sm text-slate-600">{u.lastActive}</td>
+                <td className="py-4 text-sm text-slate-600">—</td>
                 <td className="py-4">
                   <div className="flex items-center gap-1.5">
                     <div className={`w-2 h-2 rounded-full ${u.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
@@ -356,12 +332,13 @@ export default function UsersRolesPage() {
                           <Pencil className="w-3.5 h-3.5" /> Edit User
                         </button>
                         <button
-                          onClick={() => {
-                            setUsers(prev => prev.map(usr =>
-                              usr.id === u.id ? { ...usr, status: usr.status === 'Active' ? 'Inactive' : 'Active' } : usr
-                            ))
+                          onClick={async () => {
+                            const newStatus = u.status === 'Active' ? 'Inactive' : 'Active'
+                            const { supabase } = await import('../../lib/supabase')
+                            await supabase.from('user_profiles').update({ status: newStatus }).eq('id', u.id)
                             setDropdownOpen(null)
                             toast(`${u.name} ${u.status === 'Active' ? 'deactivated' : 'activated'}`, 'success')
+                            refetch()
                           }}
                           className="w-full text-left px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
                         >
@@ -542,7 +519,7 @@ export default function UsersRolesPage() {
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
                 <input
-                  value={editingUser.email}
+                  value={editingUser.email || ''}
                   disabled
                   className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-400"
                 />

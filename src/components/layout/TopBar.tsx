@@ -17,6 +17,7 @@ import {
   User,
   LogOut,
 } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
 
 const searchData = [
   { category: 'Batches', items: [
@@ -55,6 +56,7 @@ interface TopBarProps {
 
 export default function TopBar({ onNewRoast }: TopBarProps) {
   const navigate = useNavigate()
+  const { user, signOut } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -214,14 +216,14 @@ export default function TopBar({ onNewRoast }: TopBarProps) {
             onClick={() => { setAvatarOpen(!avatarOpen); setNotifOpen(false) }}
             className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-xs font-semibold cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all"
           >
-            AR
+            {(user?.email ?? '??').slice(0, 2).toUpperCase()}
           </button>
 
           {avatarOpen && (
             <div className="absolute right-0 top-full mt-2 w-[200px] bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-100">
-                <p className="text-sm font-semibold text-navy-900">Alex Rivera</p>
-                <p className="text-xs text-slate-500">Head Roaster</p>
+                <p className="text-sm font-semibold text-navy-900 truncate">{user?.email ?? 'User'}</p>
+                <p className="text-xs text-slate-500">Roaster</p>
               </div>
               <div className="py-1">
                 <button onClick={() => { setAvatarOpen(false); navigate('/admin/users') }} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors">
@@ -232,7 +234,7 @@ export default function TopBar({ onNewRoast }: TopBarProps) {
                 </button>
               </div>
               <div className="border-t border-slate-100 py-1">
-                <button onClick={() => { setAvatarOpen(false); navigate('/login') }} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors">
+                <button onClick={() => { setAvatarOpen(false); signOut() }} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors">
                   <LogOut className="w-4 h-4" /> Sign Out
                 </button>
               </div>

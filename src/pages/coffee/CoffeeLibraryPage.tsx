@@ -1,34 +1,21 @@
 import { useState, useMemo } from 'react'
 import { Search, ArrowUpDown, MoreHorizontal, Plus, X, Trash2, Edit3, Eye, Star, Coffee } from 'lucide-react'
 import { useToast } from '../../components/ui/Toast'
+import { useCoffees } from '../../hooks/useCoffees'
 import ConfirmDeleteModal from '../../components/modals/ConfirmDeleteModal'
+import type { CoffeeEntry } from '../../lib/database.types'
 
-// ── Data ───────────────────────────────────────────────────────────
-type CoffeeEntry = {
-  id: number
-  name: string
-  origin: string
-  sca: number
-  tags: string[]
-  notes: string
-  img: string
-  category: string
-  favorite: boolean
+const originFlags: Record<string, string> = {
+  Ethiopia: '\u{1F1EA}\u{1F1F9}', Colombia: '\u{1F1E8}\u{1F1F4}', Guatemala: '\u{1F1EC}\u{1F1F9}',
+  Kenya: '\u{1F1F0}\u{1F1EA}', Brazil: '\u{1F1E7}\u{1F1F7}', 'Costa Rica': '\u{1F1E8}\u{1F1F7}',
+  Rwanda: '\u{1F1F7}\u{1F1FC}', Panama: '\u{1F1F5}\u{1F1E6}', Indonesia: '\u{1F1EE}\u{1F1E9}',
 }
-
-const initialCoffees: CoffeeEntry[] = [
-  { id: 1, name: 'Ethiopia Yirgacheffe', origin: 'Yirgacheffe, Ethiopia', sca: 88, tags: ['Washed', 'Light Roast'], notes: 'Jasmine, Lemon Zest, Bergamot, Honeysuckle', img: '\u{1F1EA}\u{1F1F9}', category: 'Single Origin', favorite: true },
-  { id: 2, name: 'Colombia Huila', origin: 'Huila, Colombia', sca: 86, tags: ['Washed', 'Medium Roast'], notes: 'Caramel, Red Apple, Milk Chocolate, Nutty', img: '\u{1F1E8}\u{1F1F4}', category: 'Single Origin', favorite: false },
-  { id: 3, name: 'Guatemala Antigua', origin: 'Sacatepequez, Guatemala', sca: 87, tags: ['Natural', 'Medium Roast'], notes: 'Dark Chocolate, Cinnamon, Smoke, Red Cherry', img: '\u{1F1EC}\u{1F1F9}', category: 'Single Origin', favorite: false },
-  { id: 4, name: 'Sumatra Mandheling', origin: 'Lintong, Indonesia', sca: 84, tags: ['Giling Basah', 'Dark Roast'], notes: 'Earthy, Cedar, Molasses, Tobacco, Black Peppercorn', img: '\u{1F1EE}\u{1F1E9}', category: 'Single Origin', favorite: false },
-  { id: 5, name: 'Kenya Nyeri AA', origin: 'Nyeri, Kenya', sca: 91, tags: ['Washed', 'Light Roast'], notes: 'Blackcurrant, Grapefruit, Brown Sugar, Tomato', img: '\u{1F1F0}\u{1F1EA}', category: 'Specialty', favorite: true },
-  { id: 6, name: 'Costa Rica Tarrazu', origin: 'Tarrazu, Costa Rica', sca: 89, tags: ['Honey', 'Medium Roast'], notes: 'Honey, Orange, Almond, Vanilla', img: '\u{1F1E8}\u{1F1F7}', category: 'Specialty', favorite: false },
-  { id: 7, name: 'Ethiopia Sidamo', origin: 'Sidamo, Ethiopia', sca: 85, tags: ['Decaf (Swiss Water)', 'Light Roast'], notes: 'Blueberry, Cocoa, Floral, Citrus', img: '\u{1F1EA}\u{1F1F9}', category: 'Decaf', favorite: false },
-  { id: 8, name: 'Brazil Santos', origin: 'Mogiana, Brazil', sca: 84, tags: ['Natural', 'Medium Roast'], notes: 'Nuts, Chocolate, Caramel, Low Acidity', img: '\u{1F1E7}\u{1F1F7}', category: 'Single Origin', favorite: false },
-  { id: 9, name: 'Rwanda Nyamasheke', origin: 'Nyamasheke, Rwanda', sca: 90, tags: ['Washed', 'Light Roast'], notes: 'Peach, Hibiscus, Lime, Silky Body', img: '\u{1F1F7}\u{1F1FC}', category: 'Specialty', favorite: true },
-  { id: 10, name: 'Panama Geisha', origin: 'Boquete, Panama', sca: 93, tags: ['Washed', 'Light Roast'], notes: 'Jasmine, Tropical Fruit, Rose, Honey', img: '\u{1F1F5}\u{1F1E6}', category: 'Specialty', favorite: true },
-  { id: 11, name: 'House Blend', origin: 'Brazil/Colombia/Ethiopia', sca: 86, tags: ['Blend', 'Medium Roast'], notes: 'Balanced, Chocolate, Citrus, Smooth', img: '\u2615', category: 'Blends', favorite: false },
-]
+function getFlag(origin: string) {
+  for (const [country, flag] of Object.entries(originFlags)) {
+    if (origin.includes(country)) return flag
+  }
+  return '\u2615'
+}
 
 const categories = ['All Varieties', 'Single Origin', 'Specialty', 'Decaf', 'Blends']
 type SortOpt = 'name' | 'sca-desc' | 'sca-asc' | 'origin'
@@ -36,8 +23,8 @@ type SortOpt = 'name' | 'sca-desc' | 'sca-asc' | 'origin'
 // ── Component ──────────────────────────────────────────────────────
 export default function CoffeeLibraryPage() {
   const { toast } = useToast()
+  const { coffees, addCoffee, updateCoffee, deleteCoffee } = useCoffees()
 
-  const [coffees, setCoffees] = useState(initialCoffees)
   const [activeCategory, setActiveCategory] = useState('All Varieties')
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState<SortOpt>('name')
@@ -45,7 +32,7 @@ export default function CoffeeLibraryPage() {
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [viewCoffee, setViewCoffee] = useState<CoffeeEntry | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CoffeeEntry | null>(null)
-  const [openDropdown, setOpenDropdown] = useState<number | null>(null)
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null)
 
   const filtered = useMemo(() => {
     let data = [...coffees]
@@ -59,14 +46,14 @@ export default function CoffeeLibraryPage() {
       data = data.filter(c =>
         c.name.toLowerCase().includes(q) ||
         c.origin.toLowerCase().includes(q) ||
-        c.notes.toLowerCase().includes(q)
+        (c.notes || '').toLowerCase().includes(q)
       )
     }
 
     data.sort((a, b) => {
       if (sortBy === 'name') return a.name.localeCompare(b.name)
-      if (sortBy === 'sca-desc') return b.sca - a.sca
-      if (sortBy === 'sca-asc') return a.sca - b.sca
+      if (sortBy === 'sca-desc') return (b.sca_score || 0) - (a.sca_score || 0)
+      if (sortBy === 'sca-asc') return (a.sca_score || 0) - (b.sca_score || 0)
       if (sortBy === 'origin') return a.origin.localeCompare(b.origin)
       return 0
     })
@@ -74,32 +61,30 @@ export default function CoffeeLibraryPage() {
     return data
   }, [coffees, activeCategory, search, sortBy])
 
-  function toggleFavorite(id: number) {
-    setCoffees(prev => prev.map(c => c.id === id ? { ...c, favorite: !c.favorite } : c))
+  async function toggleFavorite(id: string) {
     const coffee = coffees.find(c => c.id === id)
-    toast(coffee?.favorite ? `Removed ${coffee.name} from favorites` : `Added ${coffee?.name} to favorites`, 'success')
+    if (!coffee) return
+    await updateCoffee(id, { favorite: !coffee.favorite })
+    toast(coffee.favorite ? `Removed ${coffee.name} from favorites` : `Added ${coffee.name} to favorites`, 'success')
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleteTarget) return
-    setCoffees(prev => prev.filter(c => c.id !== deleteTarget.id))
+    await deleteCoffee(deleteTarget.id)
     toast(`${deleteTarget.name} removed from library`, 'success')
     setDeleteTarget(null)
   }
 
-  function handleAddCoffee(data: { name: string; origin: string; sca: number; category: string; notes: string }) {
-    const newCoffee: CoffeeEntry = {
-      id: Date.now(),
+  async function handleAddCoffee(data: { name: string; origin: string; sca: number; category: string; notes: string }) {
+    await addCoffee({
       name: data.name,
       origin: data.origin,
-      sca: data.sca,
+      sca_score: data.sca,
       tags: [data.category],
       notes: data.notes,
-      img: '\u2615',
-      category: data.category === 'Blend' ? 'Blends' : 'Single Origin',
+      category: data.category === 'Blend' ? 'Blends' : data.category,
       favorite: false,
-    }
-    setCoffees(prev => [...prev, newCoffee])
+    })
     setAddModalOpen(false)
     toast(`${data.name} added to library`, 'success')
   }
@@ -113,7 +98,6 @@ export default function CoffeeLibraryPage() {
           <p className="text-sm text-slate-500 mt-1">{filtered.length} varieties in your library</p>
         </div>
         <div className="flex gap-2">
-          {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -128,8 +112,6 @@ export default function CoffeeLibraryPage() {
               </button>
             )}
           </div>
-
-          {/* Sort */}
           <div className="relative">
             <button
               onClick={() => setShowSortMenu(!showSortMenu)}
@@ -153,7 +135,6 @@ export default function CoffeeLibraryPage() {
               </div>
             )}
           </div>
-
           <button
             onClick={() => setAddModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2 bg-navy-800 text-white rounded-lg text-sm font-medium hover:bg-navy-700 transition-colors"
@@ -187,13 +168,11 @@ export default function CoffeeLibraryPage() {
       <div className="grid grid-cols-4 gap-5">
         {filtered.map((coffee) => (
           <div key={coffee.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-md transition-shadow group relative">
-            {/* Image */}
             <div className="h-44 bg-gradient-to-br from-amber-900 to-amber-800 relative flex items-center justify-center">
-              <span className="text-6xl">{coffee.img}</span>
+              <span className="text-6xl">{getFlag(coffee.origin)}</span>
               <div className="absolute top-3 right-3 px-2.5 py-1 bg-white/90 backdrop-blur-sm rounded-md text-xs font-bold text-navy-900">
-                SCA {coffee.sca}
+                SCA {coffee.sca_score ?? '—'}
               </div>
-              {/* Favorite star */}
               <button
                 onClick={(e) => { e.stopPropagation(); toggleFavorite(coffee.id) }}
                 className="absolute top-3 left-3 p-1.5 rounded-lg bg-black/20 backdrop-blur-sm hover:bg-black/30 transition-colors"
@@ -201,7 +180,6 @@ export default function CoffeeLibraryPage() {
                 <Star className={`w-4 h-4 ${coffee.favorite ? 'text-yellow-400 fill-yellow-400' : 'text-white/70'}`} />
               </button>
             </div>
-            {/* Content */}
             <div className="p-4">
               <div className="flex items-start justify-between">
                 <div className="cursor-pointer" onClick={() => setViewCoffee(coffee)}>
@@ -232,7 +210,7 @@ export default function CoffeeLibraryPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5 mt-3">
-                {coffee.tags.map((tag) => (
+                {(coffee.tags || []).map((tag) => (
                   <span
                     key={tag}
                     className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
@@ -252,13 +230,12 @@ export default function CoffeeLibraryPage() {
               </div>
               <div className="mt-3">
                 <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Flavor Notes</p>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">{coffee.notes}</p>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">{coffee.notes || '—'}</p>
               </div>
             </div>
           </div>
         ))}
 
-        {/* Add new card */}
         <div
           onClick={() => setAddModalOpen(true)}
           className="bg-white rounded-xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center min-h-[320px] cursor-pointer hover:border-blue-300 hover:bg-blue-50/30 transition-all group"
@@ -269,7 +246,6 @@ export default function CoffeeLibraryPage() {
           <p className="text-sm font-medium text-slate-500 mt-3 group-hover:text-blue-600">Add New Coffee</p>
         </div>
 
-        {/* Empty state */}
         {filtered.length === 0 && (
           <div className="col-span-4 py-16 text-center">
             <Coffee className="w-10 h-10 text-slate-300 mx-auto mb-3" />
@@ -285,19 +261,19 @@ export default function CoffeeLibraryPage() {
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setViewCoffee(null)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-[520px] overflow-hidden" style={{ animation: 'slideUp 0.2s ease-out' }}>
             <div className="h-48 bg-gradient-to-br from-amber-900 to-amber-800 flex items-center justify-center relative">
-              <span className="text-7xl">{viewCoffee.img}</span>
+              <span className="text-7xl">{getFlag(viewCoffee.origin)}</span>
               <button onClick={() => setViewCoffee(null)} className="absolute top-4 right-4 p-2 bg-black/20 backdrop-blur-sm text-white rounded-lg hover:bg-black/30 transition-colors">
                 <X className="w-5 h-5" />
               </button>
               <div className="absolute top-4 left-4 px-3 py-1.5 bg-white/90 backdrop-blur-sm rounded-lg text-sm font-bold text-navy-900">
-                SCA {viewCoffee.sca}
+                SCA {viewCoffee.sca_score ?? '—'}
               </div>
             </div>
             <div className="p-6">
               <h2 className="text-xl font-bold text-navy-900">{viewCoffee.name}</h2>
               <p className="text-sm text-slate-500 mt-1">{viewCoffee.origin}</p>
               <div className="flex flex-wrap gap-1.5 mt-3">
-                {viewCoffee.tags.map(tag => (
+                {(viewCoffee.tags || []).map(tag => (
                   <span key={tag} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700">
                     {tag}
                   </span>
@@ -306,7 +282,7 @@ export default function CoffeeLibraryPage() {
               </div>
               <div className="mt-4 pt-4 border-t border-slate-100">
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Flavor Notes</p>
-                <p className="text-sm text-slate-700 leading-relaxed">{viewCoffee.notes}</p>
+                <p className="text-sm text-slate-700 leading-relaxed">{viewCoffee.notes || '—'}</p>
               </div>
               <div className="flex gap-3 mt-5">
                 <button onClick={() => { setViewCoffee(null); toast('Opening editor...', 'info') }} className="flex-1 py-2.5 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors inline-flex items-center justify-center gap-2">
@@ -321,10 +297,8 @@ export default function CoffeeLibraryPage() {
         </div>
       )}
 
-      {/* ─── Add Coffee Modal ─── */}
       {addModalOpen && <AddCoffeeModal onClose={() => setAddModalOpen(false)} onAdd={handleAddCoffee} />}
 
-      {/* ─── Delete Confirmation ─── */}
       <ConfirmDeleteModal
         open={!!deleteTarget}
         title="Remove Coffee"
